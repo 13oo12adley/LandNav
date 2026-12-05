@@ -7,12 +7,11 @@
 export const CELL = 10;               // meters per cell
 export const N = 800;                 // world is 8 km x 8 km
 export const MAP0 = 200, MAP1 = 600;  // map sheet extent in cells (4 km x 4 km)
-export const IN0 = 250, IN1 = 550;    // candidate positions stay in the central 3 km
+export const IN0 = 270, IN1 = 530;    // candidate positions stay in the central 2.6 km
 export const CI = 10;                 // contour interval, meters
 export const INDEX = 50;              // index contour every 50 m
 export const TH_INT = 2500;           // flow accumulation (cells) for intermittent stream
 export const TH_PER = 9000;           // ... for perennial stream
-export const CANOPY = 11;             // tree height used in the point-of-view render
 
 export function mulberry32(a) {
   return function () {
@@ -79,7 +78,7 @@ function buildHeights(seed, R) {
   const nh = 6 + ((R() * 5) | 0);
   for (let k = 0; k < nh; k++) {
     const rot = r(0, Math.PI);
-    blobs.push({ x: r(800, S - 800), y: r(800, S - 800), amp: r(35, 105), sx: r(260, 700), q: r(0.45, 1), c: Math.cos(rot), s: Math.sin(rot) });
+    blobs.push({ x: r(800, S - 800), y: r(800, S - 800), amp: r(55, 160), sx: r(260, 700), q: r(0.45, 1), c: Math.cos(rot), s: Math.sin(rot) });
   }
   const addLine = (amp, sig, len, x0, y0, ang) => {
     const L = { x0, y0, x1: x0 + Math.cos(ang) * len, y1: y0 + Math.sin(ang) * len, amp, sig, ph: r(0, 6.28), k: r(2, 5) / len, len, taper: 0 };
@@ -87,7 +86,7 @@ function buildHeights(seed, R) {
   };
   const nr = 2 + ((R() * 2) | 0);
   for (let k = 0; k < nr; k++) {
-    const R0 = addLine(r(40, 80), r(150, 260), r(1800, 4200), r(1000, S - 1000), r(1000, S - 1000), r(0, 6.28));
+    const R0 = addLine(r(60, 120), r(150, 260), r(1800, 4200), r(1000, S - 1000), r(1000, S - 1000), r(0, 6.28));
     // spurs jutting out from the side of the ridge
     const ns = 2 + ((R() * 3) | 0);
     for (let m = 0; m < ns; m++) {
@@ -98,7 +97,7 @@ function buildHeights(seed, R) {
     }
   }
   const nv = 1 + ((R() * 2) | 0);
-  for (let k = 0; k < nv; k++) addLine(-r(25, 45), r(200, 380), r(2500, 5000), r(500, S - 500), r(500, S - 500), r(0, 6.28));
+  for (let k = 0; k < nv; k++) addLine(-r(35, 65), r(200, 380), r(2500, 5000), r(500, S - 500), r(500, S - 500), r(0, 6.28));
   const deps = [];
   const nd = 1 + ((R() * 3) | 0);
   for (let k = 0; k < nd; k++) deps.push({ x: r(IN0 * CELL + 200, IN1 * CELL - 200), y: r(IN0 * CELL + 200, IN1 * CELL - 200), amp: -r(15, 24), sx: r(55, 85) });
@@ -109,7 +108,8 @@ function buildHeights(seed, R) {
     const y = j * CELL;
     for (let i = 0; i < N; i++) {
       const x = i * CELL;
-      let h = 170 + 60 * fbm(x / 2600, y / 2600, s1, 3) + 14 * fbm(x / 600, y / 600, s1 + 50, 3) + 2.5 * vnoise(x / 110, y / 110, s1 + 90);
+      const base = 170 + 80 * fbm(x / 2600, y / 2600, s1, 3);
+      let h = base + 18 * fbm(x / 600, y / 600, s1 + 50, 3) + 2.5 * vnoise(x / 110, y / 110, s1 + 90);
       for (const b of blobs) {
         const dx = x - b.x, dy = y - b.y;
         if (dx * dx + dy * dy > 10 * b.sx * b.sx) continue;
@@ -127,6 +127,10 @@ function buildHeights(seed, R) {
         const dx = x - d.x, dy = y - d.y, d2 = dx * dx + dy * dy;
         if (d2 < 12 * d.sx * d.sx) h += d.amp * Math.exp(-d2 / (2 * d.sx * d.sx));
       }
+      // Off the sheet the relief dies down, so the views are dominated by
+      // ground the trainee can actually see on the map.
+      const out = Math.max(MAP0 - i, i - MAP1, MAP0 - j, j - MAP1, 0) * CELL;
+      if (out > 0) { const w = 1 - 0.7 * Math.min(1, out / 1200); h = base + (h - base) * w; }
       H[j * N + i] = h;
     }
   }
@@ -254,7 +258,7 @@ export function classify(world, x, y) {
   };
   if (M >= 5 && P >= 1 && P <= 2 && contiguous(1)) {
     const rise = Math.max(...sg.filter(o => o.s > 0).map(o => o.rise));
-    return { type: rise < 14 ? 'ridge' : 'spur', sg };
+    return { type: rise < 20 ? 'ridge' : 'spur', sg };
   }
   if (P >= 5 && M >= 1 && M <= 2 && contiguous(-1)) {
     const k = Math.round(y) * N + Math.round(x);
@@ -276,7 +280,7 @@ function viewScore(world, x, y, az) {
     for (let d = 30; d < 3200; d += d < 400 ? 15 : 30) {
       const px = x + dx * d / CELL, py = y + dy * d / CELL;
       const k = Math.round(py) * N + Math.round(px);
-      const h = sampleH(world.H, px, py) + canopyAt(world, k);
+      const h = sampleH(world.H, px, py) + objectAt(world, k);
       const an = (h - eye) / d;
       if (d < 350) { if (an > near) near = an; } else if (an > far) far = an;
     }
@@ -286,13 +290,26 @@ function viewScore(world, x, y, az) {
   const mean = angs.reduce((a, b) => a + b, 0) / angs.length;
   const sd = Math.sqrt(angs.reduce((a, b) => a + (b - mean) ** 2, 0) / angs.length);
   const range = Math.max(...angs) - Math.min(...angs);
-  return sd * 4 + range + Math.max(0, mean) * 0.5 - blocked * 0.05;
+  // prefer views that contain mapped summits the trainee can find on the sheet
+  let summits = 0;
+  for (const sp of world.spots || []) {
+    const d = Math.hypot(sp.x - x, sp.y - y) * CELL;
+    if (d < 300 || d > 3000) continue;
+    const brg = Math.atan2(sp.x - x, -(sp.y - y)) * 180 / Math.PI;
+    if (Math.abs(((brg - az) % 360 + 540) % 360 - 180) < 22) summits++;
+  }
+  // how far the centre of the view runs before it leaves the sheet
+  const a = az * Math.PI / 180;
+  let exit = 0;
+  while (exit < 2500) { const px = x + Math.sin(a) * exit / CELL, py = y - Math.cos(a) * exit / CELL; if (px < MAP0 || px > MAP1 || py < MAP0 || py > MAP1) break; exit += 50; }
+  return sd * 4 + range + Math.max(0, mean) * 0.5 - blocked * 0.05 + Math.min(summits, 2) * 0.04 - Math.max(0, 1500 - exit) / 1500 * 0.08;
 }
 
-// Tree height varies cell to cell so a wood line reads as a ragged canopy.
-export function canopyAt(world, k) {
-  if (!world.woods[k]) return 0;
-  return CANOPY * (0.55 + 0.45 * hash2(k % N, (k / N) | 0, 77));
+// Height of man-made objects standing on the ground (buildings). Woods are
+// drawn as ground cover rather than as a canopy wall, so the shape of the land,
+// which is what the map's contours show, stays visible in the view.
+export function objectAt(world, k) {
+  return world.bldg[k] ? 6 : 0;
 }
 
 // ---------------------------------------------------------------- per-cell colours + hill shade for the POV render
@@ -305,13 +322,14 @@ function buildColors(world, seed) {
     const gx = (H[k + 1] - H[k - 1]) / (2 * CELL), gy = (H[k + N] - H[k - N]) / (2 * CELL);
     const nl = Math.hypot(gx, gy, 1);
     let sh = (-gx * L[0] - gy * L[1] + L[2]) / nl;
-    sh = 0.55 + 0.55 * Math.max(0, sh);
+    sh = 0.38 + 0.85 * Math.max(0, sh);
     const nz = vnoise(i * 0.9, j * 0.9, seed + 7) * 0.25 + vnoise(i * 0.13, j * 0.13, seed + 9) * 0.2;
     let r, g, b;
-    if (road[k]) { r = 150; g = 138; b = 112; }
+    if (world.bldg[k]) { r = 120; g = 110; b = 104; }
+    else if (road[k]) { r = 92; g = 90; b = 86; }
     else if (acc[k] >= TH_PER) { r = 70; g = 105; b = 140; }
-    else if (woods[k]) { const t = 0.75 + nz + (hash2(i, j, seed) - 0.5) * 0.35; r = 44 * t; g = 70 * t; b = 36 * t; }
-    else { const t = 0.85 + nz; r = 132 * t; g = 146 * t; b = 82 * t; if (acc[k] >= TH_INT) { r *= 0.8; g *= 0.9; } }
+    else if (woods[k]) { const t = 0.75 + nz + (hash2(i, j, seed) - 0.5) * 0.4; r = 50 * t; g = 78 * t; b = 40 * t; }
+    else { const t = 0.85 + nz; r = 138 * t; g = 152 * t; b = 84 * t; if (acc[k] >= TH_INT) { r *= 0.8; g *= 0.9; } }
     col[k * 3] = Math.min(255, r * sh); col[k * 3 + 1] = Math.min(255, g * sh); col[k * 3 + 2] = Math.min(255, b * sh);
   }
   return col;
@@ -349,7 +367,7 @@ function tryRound(seed, difficulty) {
   const road = new Uint8Array(N * N);
   const ry0 = 260 + ((R() * 280) | 0), ry1 = 260 + ((R() * 280) | 0);
   const roadPath = astar(H, MAP0 - 40, ry0, MAP1 + 40, ry1, 2, MAP0 - 60, MAP1 + 60, 900);
-  rasterize(road, roadPath, 0);
+  rasterize(road, roadPath, 1);
   world.road = road; world.roadPath = roadPath;
   const buildings = [];
   const nb = 3 + ((R() * 6) | 0);
@@ -361,6 +379,9 @@ function tryRound(seed, difficulty) {
     if (bx > MAP0 && bx < MAP1 && by > MAP0 && by < MAP1) buildings.push({ x: bx, y: by, a });
   }
   world.buildings = buildings;
+  const bldg = new Uint8Array(N * N);
+  for (const b of buildings) for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++) bldg[(Math.round(b.y) + dj) * N + Math.round(b.x) + di] = 1;
+  world.bldg = bldg;
 
   // spot elevations on summits
   const spots = [];
@@ -393,9 +414,11 @@ function tryRound(seed, difficulty) {
     if (nearRoad) continue;
     const c = classify(world, i, j);
     if (!c) continue;
+    // A hill candidate must be a mapped summit; every other feature must be
+    // clearly off any summit, so the answer matches what the map shows.
     const nearSpot = spots.some(sp => Math.hypot(sp.x - i, sp.y - j) < 14);
-    if (c.type === 'saddle' && nearSpot) continue;
-    if (c.type === 'hill' && !nearSpot) continue;
+    const offSummit = spots.every(sp => Math.hypot(sp.x - i, sp.y - j) >= 22);
+    if (c.type === 'hill' ? !nearSpot : (c.type !== 'depression' && !offSummit)) continue;
     if (c.type === 'depression' && !deps.some(d => Math.hypot(d.x / CELL - i, d.y / CELL - j) < 10)) continue;
     (pools[c.type] = pools[c.type] || []).push({ x: i, y: j, type: c.type });
   }
@@ -418,18 +441,17 @@ function tryRound(seed, difficulty) {
   if (chosen.length < 4) return null;
   // snap summits to the top and depressions to the bottom
   for (const p of chosen) {
-    if (p.type !== 'hill' && p.type !== 'depression') continue;
+    if (p.type === 'hill') { // stand on the mapped summit itself
+      const sp = spots.reduce((a, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? q : a));
+      p.x = sp.x; p.y = sp.y; continue;
+    }
+    if (p.type !== 'depression') continue;
     let bx = p.x, by = p.y, bh = H[p.y * N + p.x];
     for (let dj = -5; dj <= 5; dj++) for (let di = -5; di <= 5; di++) {
       const h = H[(p.y + dj) * N + p.x + di];
       if (p.type === 'hill' ? h > bh : h < bh) { bh = h; bx = p.x + di; by = p.y + dj; }
     }
     p.x = bx; p.y = by;
-  }
-  // every candidate stands in a small clearing so position, not trees, is the clue
-  for (const p of chosen) for (let dj = -20; dj <= 20; dj++) for (let di = -20; di <= 20; di++) {
-    const rad = 11 + 7 * vnoise((p.x + di) * 0.15, (p.y + dj) * 0.15, s1 + 400);
-    if (di * di + dj * dj <= rad * rad) woods[(p.y + dj) * N + p.x + di] = 0;
   }
   chosen.sort(() => R() - 0.5);
   const correct = (R() * 4) | 0;

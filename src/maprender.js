@@ -115,7 +115,7 @@ export function buildMapLayers(world) {
 }
 
 // view = { cx, cy, s } : centre of the view in cells and pixels per cell.
-export function drawMap(ctx, W, H, view, world, layers) {
+export function drawMap(ctx, W, H, view, world, layers, u = 1) {
   const { cx, cy, s } = view;
   const X = i => (i - cx) * s + W / 2, Y = j => (j - cy) * s + H / 2;
   ctx.save();
@@ -129,7 +129,7 @@ export function drawMap(ctx, W, H, view, world, layers) {
 
   // contours
   const { segs, lvls } = layers.C, dep = layers.dep;
-  const lw = Math.max(0.7, Math.min(1.5, s * 0.55));
+  const lw = Math.max(0.7 * u, Math.min(1.5 * u, s * 0.55));
   const vis = (xa, ya) => xa > -4 && ya > -4 && xa < W + 4 && ya < H + 4;
   for (const idx of [false, true]) {
     ctx.beginPath();
@@ -152,7 +152,7 @@ export function drawMap(ctx, W, H, view, world, layers) {
     let nx = -(by - ay), ny = bx - ax; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
     const hp = world.Hs[Math.round(my + ny) * N + Math.round(mx + nx)], hm = world.Hs[Math.round(my - ny) * N + Math.round(mx - nx)];
     if (hm < hp) { nx = -nx; ny = -ny; }
-    ctx.moveTo(X(mx), Y(my)); ctx.lineTo(X(mx) + nx * Math.max(3, s * 1.6), Y(my) + ny * Math.max(3, s * 1.6));
+    ctx.moveTo(X(mx), Y(my)); ctx.lineTo(X(mx) + nx * Math.max(3 * u, s * 1.6), Y(my) + ny * Math.max(3 * u, s * 1.6));
   }
   ctx.strokeStyle = MAPC.contour; ctx.lineWidth = lw; ctx.stroke();
 
@@ -164,35 +164,35 @@ export function drawMap(ctx, W, H, view, world, layers) {
       if (st[q + 4] !== per) continue;
       ctx.moveTo(X(st[q] + 0.5), Y(st[q + 1] + 0.5)); ctx.lineTo(X(st[q + 2] + 0.5), Y(st[q + 3] + 0.5));
     }
-    ctx.strokeStyle = MAPC.water; ctx.lineWidth = per ? Math.max(1.2, s * 0.7) : Math.max(0.8, s * 0.4);
-    ctx.setLineDash(per ? [] : [6, 2, 1.5, 2]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = MAPC.water; ctx.lineWidth = per ? Math.max(1.2 * u, s * 0.7) : Math.max(0.8 * u, s * 0.4);
+    ctx.setLineDash(per ? [] : [6 * u, 2 * u, 1.5 * u, 2 * u]); ctx.stroke(); ctx.setLineDash([]);
   }
 
   // road (hard surface: red with black casing) and trail (black dashed)
   const path = (p) => { ctx.beginPath(); p.forEach(([a, b], k) => (k ? ctx.lineTo(X(a), Y(b)) : ctx.moveTo(X(a), Y(b)))); };
-  path(world.roadPath); ctx.strokeStyle = MAPC.black; ctx.lineWidth = Math.max(3, s * 2.2); ctx.lineJoin = 'round'; ctx.stroke();
-  ctx.strokeStyle = MAPC.road; ctx.lineWidth = Math.max(1.6, s * 1.4); ctx.stroke();
-  if (world.trailPath) { path(world.trailPath); ctx.setLineDash([5, 3]); ctx.strokeStyle = MAPC.black; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }
+  path(world.roadPath); ctx.strokeStyle = MAPC.black; ctx.lineWidth = Math.max(3 * u, s * 2.2); ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.strokeStyle = MAPC.road; ctx.lineWidth = Math.max(1.6 * u, s * 1.4); ctx.stroke();
+  if (world.trailPath) { path(world.trailPath); ctx.setLineDash([5 * u, 3 * u]); ctx.strokeStyle = MAPC.black; ctx.lineWidth = u; ctx.stroke(); ctx.setLineDash([]); }
   ctx.fillStyle = MAPC.black;
   for (const b of world.buildings) {
-    const bs = Math.max(3, s * 1.5);
+    const bs = Math.max(3 * u, s * 1.5);
     ctx.save(); ctx.translate(X(b.x), Y(b.y)); ctx.rotate(b.a); ctx.fillRect(-bs / 2, -bs / 2, bs, bs); ctx.restore();
   }
 
   // contour values and spot elevations
-  ctx.font = `600 ${Math.round(Math.max(9, Math.min(13, s * 4)))}px "Barlow", "Arial Narrow", sans-serif`;
+  ctx.font = `600 ${Math.round(u * Math.max(10, Math.min(13, s / u * 4)))}px "Barlow", "Arial Narrow", sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const l of layers.labels) {
     ctx.save(); ctx.translate(X(l.x), Y(l.y)); ctx.rotate(l.ang);
-    ctx.lineWidth = 3.5; ctx.strokeStyle = MAPC.paper; ctx.strokeText(l.t, 0, 0);
+    ctx.lineWidth = 3.5 * u; ctx.strokeStyle = MAPC.paper; ctx.strokeText(l.t, 0, 0);
     ctx.fillStyle = MAPC.index; ctx.fillText(l.t, 0, 0); ctx.restore();
   }
   ctx.textAlign = 'left';
   for (const sp of world.spots) {
     const px = X(sp.x), py = Y(sp.y);
-    ctx.fillStyle = MAPC.black; ctx.beginPath(); ctx.arc(px, py, 1.8, 0, 7); ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = MAPC.paper; ctx.strokeText(sp.h, px + 4, py + 1);
-    ctx.fillText(sp.h, px + 4, py + 1);
+    ctx.fillStyle = MAPC.black; ctx.beginPath(); ctx.arc(px, py, 1.8 * u, 0, 7); ctx.fill();
+    ctx.lineWidth = 3 * u; ctx.strokeStyle = MAPC.paper; ctx.strokeText(sp.h, px + 4 * u, py + u);
+    ctx.fillText(sp.h, px + 4 * u, py + u);
   }
 
   // 1,000 m MGRS grid
@@ -201,26 +201,26 @@ export function drawMap(ctx, W, H, view, world, layers) {
   const lines = { e: [], n: [] };
   for (let i = MAP0; i <= MAP1; i++) if (Math.round(eastingAt(world, i)) % 1000 === 0) { lines.e.push(i); ctx.moveTo(X(i), y0); ctx.lineTo(X(i), y0 + sz); }
   for (let j = MAP0; j <= MAP1; j++) if (Math.round(northingAt(world, j)) % 1000 === 0) { lines.n.push(j); ctx.moveTo(x0, Y(j)); ctx.lineTo(x0 + sz, Y(j)); }
-  ctx.strokeStyle = MAPC.grid; ctx.lineWidth = 0.9; ctx.stroke();
+  ctx.strokeStyle = MAPC.grid; ctx.lineWidth = 0.9 * u; ctx.stroke();
   ctx.restore();
 
   // grid labels (principal digits) on the visible edges of the sheet
   ctx.save();
-  ctx.font = '700 13px "Barlow", "Arial Narrow", sans-serif';
-  const label = (t, x, y, al) => { ctx.textAlign = al; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(251,249,241,0.92)'; ctx.strokeText(t, x, y); ctx.fillStyle = MAPC.black; ctx.fillText(t, x, y); };
-  const top = Math.max(y0, 0) + 10, left = Math.max(x0, 0) + 4;
+  ctx.font = `700 ${Math.round(13 * u)}px "Barlow", "Arial Narrow", sans-serif`;
+  const label = (t, x, y, al) => { ctx.textAlign = al; ctx.lineWidth = 4 * u; ctx.strokeStyle = 'rgba(251,249,241,0.92)'; ctx.strokeText(t, x, y); ctx.fillStyle = MAPC.black; ctx.fillText(t, x, y); };
+  const top = Math.max(y0, 0) + 10 * u, left = Math.max(x0, 0) + 4 * u;
   ctx.textBaseline = 'middle';
-  for (const i of lines.e) { const px = X(i); if (px > 14 && px < W - 14) label(String(Math.round(eastingAt(world, i)) % 100000 / 1000 | 0).padStart(2, '0'), px, top, 'center'); }
-  for (const j of lines.n) { const py = Y(j); if (py > 20 && py < H - 14) label(String(Math.round(northingAt(world, j)) % 100000 / 1000 | 0).padStart(2, '0'), left, py, 'left'); }
+  for (const i of lines.e) { const px = X(i); if (px > 14 * u && px < W - 14 * u) label(String(Math.round(eastingAt(world, i)) % 100000 / 1000 | 0).padStart(2, '0'), px, top, 'center'); }
+  for (const j of lines.n) { const py = Y(j); if (py > 20 * u && py < H - 14 * u) label(String(Math.round(northingAt(world, j)) % 100000 / 1000 | 0).padStart(2, '0'), left, py, 'left'); }
   // neatline
-  ctx.strokeStyle = MAPC.black; ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, sz, sz);
+  ctx.strokeStyle = MAPC.black; ctx.lineWidth = 1.5 * u; ctx.strokeRect(x0, y0, sz, sz);
   // scale bar (1 km, true at the current zoom)
-  const km = 1000 / CELL * s, bx = 14, by = H - 18;
-  ctx.fillStyle = 'rgba(251,249,241,0.9)'; ctx.fillRect(bx - 8, by - 24, km + 64, 36);
-  for (let q = 0; q < 4; q++) { ctx.fillStyle = q % 2 ? MAPC.paper : MAPC.black; ctx.fillRect(bx + q * km / 4, by - 4, km / 4, 6); }
-  ctx.strokeStyle = MAPC.black; ctx.lineWidth = 1; ctx.strokeRect(bx, by - 4, km, 6);
-  ctx.font = '600 11px "Barlow", sans-serif'; ctx.fillStyle = MAPC.black; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillText('0', bx - 2, by - 8); ctx.fillText('1000 m', bx + km - 14, by - 8);
-  ctx.fillText(`${g.gzd} ${g.sq}`, bx + km + 8, by + 2);
+  const km = 1000 / CELL * s, bx = 12 * u, by = H - 16 * u;
+  ctx.fillStyle = 'rgba(251,249,241,0.9)'; ctx.fillRect(bx - 6 * u, by - 22 * u, km + 70 * u, 34 * u);
+  for (let q = 0; q < 4; q++) { ctx.fillStyle = q % 2 ? MAPC.paper : MAPC.black; ctx.fillRect(bx + q * km / 4, by - 4 * u, km / 4, 6 * u); }
+  ctx.strokeStyle = MAPC.black; ctx.lineWidth = u; ctx.strokeRect(bx, by - 4 * u, km, 6 * u);
+  ctx.font = `600 ${Math.round(11 * u)}px "Barlow", sans-serif`; ctx.fillStyle = MAPC.black; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('0', bx - 2 * u, by - 8 * u); ctx.fillText('1000 m', bx + km - 14 * u, by - 8 * u);
+  ctx.fillText(`${g.gzd} ${g.sq}`, bx + km + 8 * u, by + 2 * u);
   ctx.restore();
 }
