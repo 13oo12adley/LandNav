@@ -22,7 +22,9 @@ how it looks on the map, and how the ground falls or rises around the observer.
 - **Levels**: Basic (azimuth tape shown), Advanced (no azimuth), Expert (no azimuth, all four points are the
   same kind of feature where the terrain allows). Ten rounds per session with a per-feature breakdown.
 
-Controls: drag to pan, wheel or `+`/`−` to zoom, `1`–`4` or `A`–`D` to answer, `Enter` for the next round.
+The page reflows for phones: view, map, a sticky A–D answer bar, then feedback. Woods are drawn in the view as ground cover so the land form stays visible, relief fades off the edge of the sheet so the views are dominated by mapped ground, and hill answers always sit on a mapped summit.
+
+Controls: drag or pinch to pan and zoom, wheel or `+`/`−` to zoom, `1`–`4` or `A`–`D` to answer, `Enter` for the next round.
 
 ## Run locally
 
@@ -49,4 +51,5 @@ In the repository settings, Pages must use **GitHub Actions** as its source.
 | `src/povrender.js` | Point-of-view ray-cast render |
 | `src/features.js` | Terrain feature text paraphrased from TC 3-25.26 ch. 10 |
 | `src/game.js` | Phaser scene: rounds, map pan/zoom, answers, feedback, scoring |
+| `tools/viewcheck.html` | Dev check: map plus the view from all four points, to confirm the render matches the contours |
 | `lib/phaser.min.js` | Phaser 3.80.1 (MIT), vendored so the site has no CDN dependency |
